@@ -1,0 +1,298 @@
+---
+title: "Factors Affecting License Plate Recognition Accuracy in Kenya: A Machine Learning Approach"
+author: "Natasha Gicheha"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r}
+#Install libraries
+install.packages('randomForest')
+
+# Load libraries
+library(readxl)
+library(dplyr)
+library(ggplot2)
+library(caret)
+library(randomForest)
+library(rpart)
+library(rpart.plot)
+
+# Load dataset
+LPR=read_excel("C:\\Users\\T2Gic\\Downloads\\License Plate Recognition System\\dataset\\Kenya_LPR_Messy_Dataset1.xlsx")
+
+# Understand dataset
+head(LPR)
+str(LPR)
+summary(LPR)
+
+# Clean dataset
+# 1.Duplicate rows
+# Check
+sum(duplicated(LPR))#none
+
+# 2.Missing values
+## Check for Missing values
+colSums(is.na(LPR)) 
+
+# Replace Missing Values in Categorical Variables
+categorical_val <-c("vehicle_brand","vehicle_model","vehicle_type","vehicle_color", "weather","lighting_condition")
+for(col in categorical_val){
+  LPR[[col]][is.na(LPR[[col]])] - "Unknown"}
+
+## Convert Date Variable
+LPR$capture_date <- as.Date(LPR$capture_date)
+
+## Check Remaining Missing Values*
+colSums(is.na(LPR))
+
+# Target Variable Creation
+LPR$correct <- ifelse(
+  LPR$plate_text == LPR$predicted_plate,
+  1,0)
+
+# Overall System Accuracy
+mean(LPR$co*rect) * 100
+
+# Exploratory Data Analysis (EDA)
+## Visualisations
+## Distribution of Correct Predictions
+ggplot(LPR,
+       aes(x = as.factor(correct))) +
+  geom_bar(fill = "steelblue") +
+  labs(
+    title = "Distribution of Correct Predictions",
+   x = "Prediction Status",
+    y = "Count")
+
+# Accuracy by Weather
+ggplot(LPR,
+       aes(
+         x = weather,
+         fill = as.factor(correct)
+       ))+
+  geom_bar(position = "fill") +
+labs(
+    title = "Recognition Accuracy by Weather",
+    x = "Weather",
+    y = "Proportion",
+    fill = "Correct"
+  ) +
+  theme(axis.text.x = element_text(angle = 45, hjust= 1))
+
+# Accuracy by Lighting Condition
+ggplot(LPR,
+     aes(
+         x = lighting_condition,
+         fill = as.factor(correct)
+       )) +
+  geom_bar(position = "fill") +
+  labs(
+    title = "Recognition Accuracy by Lighting Condition",
+    x = "Lighting Condition",
+    y = "Proportion",
+    fill = "Correct"
+  ) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+# Accuracy by Vehicle Type
+ggplot(LPR,
+       aes(
+         x = vehicle_type,
+        fill = as.factor(correct)
+      )) +
+  geom_bar(position = "fill") +
+  labs(
+    title = "Recognition Accuracy by Vehicle Type",
+    x = "Vehicle Type",
+    y = "Proportion",
+    fill = "Correct"
+  ) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+# Accuracy by Vehicle Color
+ggplot(LPR,
+       aes(
+         x = vehicle_color,
+         fill = as.factor(correct)
+       )) +
+  geom_bar(position = "fill") +
+  labs(
+    title = "Recognition Accuracy by Vehicle Color",
+    x = "Vehicle Color",
+    y = "Proportion",
+    fill = "Correct"
+  ) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+
+# Feature Engineering
+## Extract Month
+LPR$month *- format(
+  LPR$capture_date,
+  "%*"
+)
+
+## Create Plate Width
+LPR$plate_width <- LPR$xmax - LPR$xmin
+
+## Create Plate Height
+LPR$plate_height <- LPR$ymax - LPR$ymin
+
+## Inspect New Variables
+summary(LPR$plate_width)
+summary(LPR$plate_height)
+
+
+# Create Modeling Dataset
+model_data <- LPR %>%
+  select(
+    correct,
+    weather,
+    lighting_condition,
+    vehicle_type,
+    vehicle_brand,
+    vehicle_color,
+    plate_width,
+    plate_height
+  )
+
+## Remove Missing Values
+model_data <- na.omit(model_data)
+
+## Check Data
+str(model_data)
+
+# Convert Variables to Factors
+model_data$correct <- as.factor(model_data$correct)
+
+model_data$weather <- as.factor(model_data$weather)
+
+model_data$lighting_condition <- as.factor(model_data$lighting_condition)
+
+model_data$vehicle_type <- as.factor(model_data$vehicle_type)
+
+model_data$vehicle_brand <- as.factor(model_data$vehicle_brand)
+
+model_data$vehicle_color <- as.factor(model_*ata$vehicle_color)
+
+# 12. Train-Test Split
+set.seed(123)
+trainIndex <- createDataPartition(model_data$correct,
+  p = 0.70,
+ list = FALSE
+)
+
+train <- model_data[trainIndex, ]
+
+test <- model_data[-trainIndex, ]
+
+
+## Check Split
+dim(train)
+dim(test)
+
+# Logistic Regression Model
+log_model <- glm(
+  correct * .,
+  data = train,
+  family = "*in*mial"
+)
+
+## Predictions
+log_pred_prob <- predict(
+  log_model,
+  test,
+  type = "response"
+)
+
+log_pred <- ifelse(
+  log_pred_prob > 0.5,
+  1,
+  0
+)
+
+log_pred <- as.factor(log_pred)
+
+
+## Confusion Matrix
+confusionMatrix(
+  log_*red,
+  test$correct
+)
+
+# Decision Tree Model
+tree_model <- rpart(
+  correct ~ .,
+  data * train,
+  method = "class"
+)
+
+# Tree Visualization
+rpart.plot(tree_model)
+
+# Predictions
+tree_pred <- predict(
+  tree_model,
+  test,
+  type = "class"
+)
+
+## Confusion Matrix
+confusionMatrix(
+  tree_pred,
+  test$correct
+)
+
+# Random Forest Model
+set.seed(123)
+
+rf_model <- randomForest(
+  correct ~*.,
+  data = train,
+  ntree = 500,
+importance = TRUE
+)
+
+
+## Model Summary
+rf_model
+
+## Predictions
+rf_pred <- predi*t(
+  rf_model,
+  test
+)
+
+## Confusion Matrix
+confusion_Matrix(
+  rf_pred,
+  test_correct
+)
+
+# Feature Importance
+
+## Variable Importance Scores
+importance(rf_model)
+
+## Variable Importance Plot
+var_ImpPlot(rf_model)
+
+
+# Most Common Recognition Errors
+errors <- subset(
+  LPR,
+  plate_text != predicted_plate
+)
+
+head(
+  errors[, c(
+    "plate_text",
+    "predicted_plate"
+  )]
+)
+
+## Number of Incorrect Predictions
+nrow(errors)
+```
+
